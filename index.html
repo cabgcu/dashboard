@@ -13,7 +13,6 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
         /* Same palette and components as the VIP Check In app */
@@ -525,12 +524,27 @@
 <script>
     document.getElementById('year').textContent = new Date().getFullYear();
 
-    // Same Supabase project as VIP Check In. The dashboard password and the
-    // Google Sheet ID live there (see supabase-setup.sql); the Sheet ID is only
-    // handed to the page after the right password is entered.
-    const SUPABASE_URL = 'https://raraxpjsftqxhwkpwpab.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_p4FqN3nJTT5GFNU_xqZtYg_7fPtkKhS';
-    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // Login runs on the CABGCU database server (db.cabgcu.com). The dashboard password
+    // and the Google Sheet ID live there; the Sheet ID is only handed to the page after
+    // the right password is entered. This small shim keeps the old rpc-style calls.
+    const DASH_GATEWAY = 'https://db.cabgcu.com/api/dashboard/gateway';
+    const _supabase = {
+        rpc: async (name, args) => {
+            const op = { dashboard_is_setup: 'isSetup', dashboard_login: 'login', dashboard_setup: 'setup', dashboard_update: 'update' }[name];
+            try {
+                const res = await fetch(DASH_GATEWAY, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.assign({ op }, args || {}))
+                });
+                const j = await res.json();
+                if (!res.ok) return { data: null, error: j };
+                return { data: j.data, error: null };
+            } catch (e) {
+                return { data: null, error: e };
+            }
+        }
+    };
 
     let sheetID = "";
     const RAW_SHEET = "Survey Responses";
